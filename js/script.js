@@ -14,9 +14,9 @@ const LS_THEME      = 'evb_theme';
 const LS_SORT       = 'evb_sort';
 
 const DEFAULT_CATEGORIES = [
-  { id: 'food',      name: 'Food',      color: '#f97316', isDefault: true },
-  { id: 'transport', name: 'Transport', color: '#3b82f6', isDefault: true },
-  { id: 'fun',       name: 'Fun',       color: '#a855f7', isDefault: true },
+  { id: 'food',      name: 'Food',      color: '#2ecc71', isDefault: true },
+  { id: 'transport', name: 'Transport', color: '#3498db', isDefault: true },
+  { id: 'fun',       name: 'Fun',       color: '#e67e22', isDefault: true },
 ];
 
 /* --------------------------------------------------
@@ -30,32 +30,33 @@ let chart      = null;
 /* --------------------------------------------------
    DOM REFERENCES
 -------------------------------------------------- */
-const $  = (sel) => document.querySelector(sel);
-const $$ = (sel) => document.querySelectorAll(sel);
+const $ = (id) => document.getElementById(id);
 
-const totalBalance   = $('#totalBalance');
-const itemCount      = $('#itemCount');
-const expenseForm    = $('#expenseForm');
-const itemNameInput  = $('#itemName');
-const itemAmountInput= $('#itemAmount');
-const itemCategorySelect = $('#itemCategory');
-const nameError      = $('#nameError');
-const amountError    = $('#amountError');
-const categoryError  = $('#categoryError');
-const transactionList= $('#transactionList');
-const emptyState     = $('#emptyState');
-const sortSelect     = $('#sortSelect');
-const themeToggle    = $('#themeToggle');
-const themeIcon      = $('#themeIcon');
-const themeLabel     = $('#themeLabel');
-const categoryTags   = $('#categoryTags');
-const newCategoryName= $('#newCategoryName');
-const newCategoryColor= $('#newCategoryColor');
-const addCategoryBtn = $('#addCategoryBtn');
-const catAddError    = $('#catAddError');
-const chartEmpty     = $('#chartEmpty');
-const chartLegend    = $('#chartLegend');
-const chartCanvas    = $('#expenseChart');
+const totalBalanceEl   = $('totalBalance');
+const itemCountEl      = $('itemCount');
+const expenseForm      = $('expenseForm');
+const itemNameInput    = $('itemName');
+const itemAmountInput  = $('itemAmount');
+const itemCategoryEl   = $('itemCategory');
+const nameError        = $('nameError');
+const amountError      = $('amountError');
+const categoryError    = $('categoryError');
+const transactionList  = $('transactionList');
+const emptyState       = $('emptyState');
+const sortSelect       = $('sortSelect');
+const themeToggle      = $('themeToggle');
+const themeIcon        = $('themeIcon');
+const themeLabel       = $('themeLabel');
+const toggleCatPanel   = $('toggleCatPanel');
+const catPanel         = $('catPanel');
+const categoryTags     = $('categoryTags');
+const newCategoryName  = $('newCategoryName');
+const newCategoryColor = $('newCategoryColor');
+const addCategoryBtn   = $('addCategoryBtn');
+const catAddError      = $('catAddError');
+const chartEmpty       = $('chartEmpty');
+const chartLegend      = $('chartLegend');
+const chartCanvas      = $('expenseChart');
 
 /* --------------------------------------------------
    LOCAL STORAGE HELPERS
@@ -70,13 +71,8 @@ function loadStorage() {
   sortMode = localStorage.getItem(LS_SORT) || 'date-desc';
 }
 
-function saveExpenses() {
-  localStorage.setItem(LS_EXPENSES, JSON.stringify(expenses));
-}
-
-function saveCategories() {
-  localStorage.setItem(LS_CATEGORIES, JSON.stringify(categories));
-}
+function saveExpenses()   { localStorage.setItem(LS_EXPENSES,   JSON.stringify(expenses));   }
+function saveCategories() { localStorage.setItem(LS_CATEGORIES, JSON.stringify(categories)); }
 
 /* --------------------------------------------------
    THEME
@@ -91,28 +87,12 @@ function applyTheme(theme) {
     themeIcon.textContent  = '🌙';
     themeLabel.textContent = 'Dark Mode';
   }
-  // Update chart colors if exists
-  if (chart) {
-    updateChartTheme();
-    chart.update();
-  }
-}
-
-function getChartTextColor() {
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue('--text-secondary').trim() || '#64748b';
-}
-
-function updateChartTheme() {
-  if (!chart) return;
-  chart.options.plugins.legend.labels.color = getChartTextColor();
-  chart.options.plugins.tooltip.bodyColor   = '#fff';
-  chart.options.plugins.tooltip.titleColor  = '#fff';
+  if (chart) { chart.update(); }
 }
 
 themeToggle.addEventListener('click', () => {
-  const current = document.documentElement.getAttribute('data-theme');
-  applyTheme(current === 'dark' ? 'light' : 'dark');
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
 });
 
 /* --------------------------------------------------
@@ -123,46 +103,65 @@ function formatRp(amount) {
 }
 
 /* --------------------------------------------------
-   BALANCE & COUNTER
+   XSS-SAFE ESCAPE
+-------------------------------------------------- */
+function esc(str) {
+  const d = document.createElement('div');
+  d.appendChild(document.createTextNode(str));
+  return d.innerHTML;
+}
+
+/* --------------------------------------------------
+   DATE FORMATTER
+-------------------------------------------------- */
+function formatDate(ts) {
+  return new Date(ts).toLocaleDateString('id-ID', {
+    day: '2-digit', month: 'short', year: 'numeric',
+  });
+}
+
+/* --------------------------------------------------
+   BALANCE & COUNT
 -------------------------------------------------- */
 function updateBalance() {
   const total = expenses.reduce((acc, e) => acc + Number(e.amount), 0);
-  totalBalance.textContent = formatRp(total);
-  itemCount.textContent = expenses.length + (expenses.length === 1 ? ' transaction' : ' transactions');
+  totalBalanceEl.textContent = formatRp(total);
+  const n = expenses.length;
+  itemCountEl.textContent = n + (n === 1 ? ' transaction' : ' transactions');
 }
 
 /* --------------------------------------------------
    CATEGORY HELPERS
 -------------------------------------------------- */
-function getCategoryById(id) {
+function getCatById(id) {
   return categories.find(c => c.id === id) || null;
 }
 
-function categoryNameToId(name) {
-  return name.toLowerCase().replace(/\s+/g, '-');
+function hexToAlpha(hex, a) {
+  const r = parseInt(hex.slice(1,3), 16);
+  const g = parseInt(hex.slice(3,5), 16);
+  const b = parseInt(hex.slice(5,7), 16);
+  return `rgba(${r},${g},${b},${a})`;
 }
 
 function populateCategorySelect() {
-  const current = itemCategorySelect.value;
-  itemCategorySelect.innerHTML = '';
-  const placeholder = document.createElement('option');
-  placeholder.value = '';
-  placeholder.textContent = '— select category —';
-  placeholder.disabled = true;
-  itemCategorySelect.appendChild(placeholder);
+  const cur = itemCategoryEl.value;
+  itemCategoryEl.innerHTML = '';
+
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = '— select category —'; ph.disabled = true;
+  itemCategoryEl.appendChild(ph);
 
   categories.forEach(cat => {
-    const opt = document.createElement('option');
-    opt.value = cat.id;
-    opt.textContent = cat.name;
-    itemCategorySelect.appendChild(opt);
+    const o = document.createElement('option');
+    o.value = cat.id; o.textContent = cat.name;
+    itemCategoryEl.appendChild(o);
   });
 
-  // restore selection if still valid
-  if (current && categories.find(c => c.id === current)) {
-    itemCategorySelect.value = current;
+  if (cur && categories.find(c => c.id === cur)) {
+    itemCategoryEl.value = cur;
   } else {
-    itemCategorySelect.value = '';
+    itemCategoryEl.value = '';
   }
 }
 
@@ -170,8 +169,8 @@ function renderCategoryTags() {
   categoryTags.innerHTML = '';
   categories.forEach(cat => {
     const tag = document.createElement('div');
-    tag.className = 'category-tag' + (cat.isDefault ? ' is-default' : '');
-    tag.style.background  = hexToAlpha(cat.color, 0.12);
+    tag.className = 'cat-tag';
+    tag.style.background  = hexToAlpha(cat.color, 0.13);
     tag.style.borderColor = hexToAlpha(cat.color, 0.4);
     tag.style.color       = cat.color;
 
@@ -179,55 +178,41 @@ function renderCategoryTags() {
     dot.className = 'tag-dot';
     dot.style.background = cat.color;
 
-    const label = document.createElement('span');
-    label.textContent = cat.name;
+    const lbl = document.createElement('span');
+    lbl.textContent = cat.name;
 
     tag.appendChild(dot);
-    tag.appendChild(label);
+    tag.appendChild(lbl);
 
     if (!cat.isDefault) {
-      const removeBtn = document.createElement('button');
-      removeBtn.className = 'tag-remove';
-      removeBtn.textContent = '✕';
-      removeBtn.title = 'Remove category';
-      removeBtn.addEventListener('click', () => removeCategory(cat.id));
-      tag.appendChild(removeBtn);
+      const rm = document.createElement('button');
+      rm.className = 'tag-remove';
+      rm.textContent = '✕';
+      rm.title = 'Remove category';
+      rm.addEventListener('click', () => removeCategory(cat.id));
+      tag.appendChild(rm);
     }
 
     categoryTags.appendChild(tag);
   });
 }
 
-function hexToAlpha(hex, alpha) {
-  const r = parseInt(hex.slice(1,3),16);
-  const g = parseInt(hex.slice(3,5),16);
-  const b = parseInt(hex.slice(5,7),16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
+/* --------------------------------------------------
+   CUSTOM CATEGORY: ADD
+-------------------------------------------------- */
 function addCustomCategory() {
   const name  = newCategoryName.value.trim();
   const color = newCategoryColor.value;
 
-  const isDuplicate = categories.some(
-    c => c.name.toLowerCase() === name.toLowerCase()
-  );
-
-  if (!name || isDuplicate) {
+  const dup = categories.some(c => c.name.toLowerCase() === name.toLowerCase());
+  if (!name || dup) {
     catAddError.classList.add('visible');
     return;
   }
-
   catAddError.classList.remove('visible');
 
-  const newCat = {
-    id:        categoryNameToId(name) + '-' + Date.now(),
-    name:      name,
-    color:     color,
-    isDefault: false,
-  };
-
-  categories.push(newCat);
+  const id = name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
+  categories.push({ id, name, color, isDefault: false });
   saveCategories();
   populateCategorySelect();
   renderCategoryTags();
@@ -237,14 +222,14 @@ function addCustomCategory() {
   newCategoryColor.value = '#6366f1';
 }
 
+/* --------------------------------------------------
+   CUSTOM CATEGORY: REMOVE
+-------------------------------------------------- */
 function removeCategory(id) {
-  // If category is used by any expense, warn user
   const inUse = expenses.some(e => e.category === id);
   if (inUse) {
-    const cat = getCategoryById(id);
-    if (!confirm(`The category "${cat ? cat.name : id}" is used by existing transactions. Removing it won't delete those transactions but they will show "Unknown" category. Continue?`)) {
-      return;
-    }
+    const cat = getCatById(id);
+    if (!confirm(`"${cat ? cat.name : id}" is used by existing transactions. They will show "Unknown". Continue?`)) return;
   }
   categories = categories.filter(c => c.id !== id);
   saveCategories();
@@ -254,76 +239,76 @@ function removeCategory(id) {
   updateChart();
 }
 
+/* Category panel toggle */
+toggleCatPanel.addEventListener('click', () => {
+  const open = catPanel.classList.toggle('open');
+  toggleCatPanel.classList.toggle('active', open);
+});
+
 addCategoryBtn.addEventListener('click', addCustomCategory);
-newCategoryName.addEventListener('keydown', (e) => {
+newCategoryName.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); addCustomCategory(); }
 });
 newCategoryName.addEventListener('input', () => catAddError.classList.remove('visible'));
 
 /* --------------------------------------------------
-   FORM VALIDATION & SUBMISSION
+   FORM VALIDATION
 -------------------------------------------------- */
 function clearValidation() {
-  [itemNameInput, itemAmountInput, itemCategorySelect].forEach(el => el.classList.remove('invalid'));
+  [itemNameInput, itemAmountInput, itemCategoryEl].forEach(el => el.classList.remove('invalid'));
   [nameError, amountError, categoryError].forEach(el => el.classList.remove('visible'));
 }
 
 function validateForm() {
-  let valid = true;
+  let ok = true;
 
   if (!itemNameInput.value.trim()) {
     itemNameInput.classList.add('invalid');
     nameError.classList.add('visible');
-    valid = false;
+    ok = false;
   }
 
   const amt = parseFloat(itemAmountInput.value);
   if (!itemAmountInput.value || isNaN(amt) || amt <= 0) {
     itemAmountInput.classList.add('invalid');
     amountError.classList.add('visible');
-    valid = false;
+    ok = false;
   }
 
-  if (!itemCategorySelect.value) {
-    itemCategorySelect.classList.add('invalid');
+  if (!itemCategoryEl.value) {
+    itemCategoryEl.classList.add('invalid');
     categoryError.classList.add('visible');
-    valid = false;
+    ok = false;
   }
 
-  return valid;
+  return ok;
 }
 
-expenseForm.addEventListener('submit', (e) => {
+expenseForm.addEventListener('submit', e => {
   e.preventDefault();
   clearValidation();
-
   if (!validateForm()) return;
 
-  const expense = {
+  expenses.push({
     id:       Date.now().toString(),
     name:     itemNameInput.value.trim(),
     amount:   parseFloat(itemAmountInput.value),
-    category: itemCategorySelect.value,
+    category: itemCategoryEl.value,
     date:     Date.now(),
-  };
+  });
 
-  expenses.push(expense);
   saveExpenses();
-
-  // Reset form
-  itemNameInput.value      = '';
-  itemAmountInput.value    = '';
-  itemCategorySelect.value = '';
+  itemNameInput.value  = '';
+  itemAmountInput.value = '';
+  itemCategoryEl.value  = '';
 
   renderTransactions();
   updateBalance();
   updateChart();
-
-  // scroll list into view on mobile
   transactionList.scrollTop = 0;
 });
 
-// Clear individual field errors on input
+/* Clear per-field errors on change */
 itemNameInput.addEventListener('input', () => {
   itemNameInput.classList.remove('invalid');
   nameError.classList.remove('visible');
@@ -332,8 +317,8 @@ itemAmountInput.addEventListener('input', () => {
   itemAmountInput.classList.remove('invalid');
   amountError.classList.remove('visible');
 });
-itemCategorySelect.addEventListener('change', () => {
-  itemCategorySelect.classList.remove('invalid');
+itemCategoryEl.addEventListener('change', () => {
+  itemCategoryEl.classList.remove('invalid');
   categoryError.classList.remove('visible');
 });
 
@@ -354,32 +339,20 @@ function deleteExpense(id) {
 function getSortedExpenses() {
   const list = [...expenses];
   switch (sortMode) {
-    case 'date-desc':
-      return list.sort((a,b) => b.date - a.date);
-    case 'date-asc':
-      return list.sort((a,b) => a.date - b.date);
-    case 'amount-desc':
-      return list.sort((a,b) => b.amount - a.amount);
-    case 'amount-asc':
-      return list.sort((a,b) => a.amount - b.amount);
-    case 'category-asc':
-      return list.sort((a,b) => {
-        const ca = getCategoryById(a.category)?.name || '';
-        const cb = getCategoryById(b.category)?.name || '';
-        return ca.localeCompare(cb);
-      });
-    case 'category-desc':
-      return list.sort((a,b) => {
-        const ca = getCategoryById(a.category)?.name || '';
-        const cb = getCategoryById(b.category)?.name || '';
-        return cb.localeCompare(ca);
-      });
-    default:
-      return list;
+    case 'date-desc':     return list.sort((a, b) => b.date   - a.date);
+    case 'date-asc':      return list.sort((a, b) => a.date   - b.date);
+    case 'amount-desc':   return list.sort((a, b) => b.amount - a.amount);
+    case 'amount-asc':    return list.sort((a, b) => a.amount - b.amount);
+    case 'category-asc':  return list.sort((a, b) => {
+      return (getCatById(a.category)?.name || '').localeCompare(getCatById(b.category)?.name || '');
+    });
+    case 'category-desc': return list.sort((a, b) => {
+      return (getCatById(b.category)?.name || '').localeCompare(getCatById(a.category)?.name || '');
+    });
+    default: return list;
   }
 }
 
-sortSelect.value = sortMode;
 sortSelect.addEventListener('change', () => {
   sortMode = sortSelect.value;
   localStorage.setItem(LS_SORT, sortMode);
@@ -389,16 +362,8 @@ sortSelect.addEventListener('change', () => {
 /* --------------------------------------------------
    RENDER TRANSACTION LIST
 -------------------------------------------------- */
-function formatDate(ts) {
-  return new Date(ts).toLocaleDateString('id-ID', {
-    day: '2-digit', month: 'short', year: 'numeric',
-  });
-}
-
 function renderTransactions() {
-  // Remove existing items (keep emptyState li if present)
   transactionList.innerHTML = '';
-
   const sorted = getSortedExpenses();
 
   if (sorted.length === 0) {
@@ -406,41 +371,33 @@ function renderTransactions() {
     emptyState.style.display = 'block';
     return;
   }
-
   emptyState.style.display = 'none';
 
-  sorted.forEach(expense => {
-    const cat = getCategoryById(expense.category);
+  sorted.forEach(exp => {
+    const cat      = getCatById(exp.category);
     const catName  = cat ? cat.name  : 'Unknown';
-    const catColor = cat ? cat.color : '#94a3b8';
+    const catColor = cat ? cat.color : '#9ba3b2';
 
     const li = document.createElement('li');
-    li.className = 'transaction-item';
-    li.dataset.id = expense.id;
+    li.className = 'tx-item';
+    li.dataset.id = exp.id;
 
     li.innerHTML = `
-      <span class="item-dot" style="background:${catColor}"></span>
-      <div class="item-info">
-        <div class="item-name">${escapeHtml(expense.name)}</div>
-        <div class="item-meta">${escapeHtml(catName)} · ${formatDate(expense.date)}</div>
+      <div class="tx-body">
+        <div class="tx-name">${esc(exp.name)}</div>
+        <div class="tx-amount">${formatRp(exp.amount)}</div>
+        <span class="tx-badge">${esc(catName)}</span>
       </div>
-      <span class="item-amount">−${formatRp(expense.amount)}</span>
-      <button class="btn btn-danger" aria-label="Delete ${escapeHtml(expense.name)}">🗑</button>
+      <button class="tx-delete" aria-label="Delete ${esc(exp.name)}">Delete</button>
     `;
 
-    li.querySelector('.btn-danger').addEventListener('click', () => deleteExpense(expense.id));
+    li.querySelector('.tx-delete').addEventListener('click', () => deleteExpense(exp.id));
     transactionList.appendChild(li);
   });
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.appendChild(document.createTextNode(str));
-  return div.innerHTML;
-}
-
 /* --------------------------------------------------
-   PIE CHART (Chart.js)
+   CHART
 -------------------------------------------------- */
 function buildChartData() {
   const totals = {};
@@ -448,15 +405,12 @@ function buildChartData() {
     totals[e.category] = (totals[e.category] || 0) + Number(e.amount);
   });
 
-  const labels = [];
-  const data   = [];
-  const colors = [];
-
+  const labels = [], data = [], colors = [];
   Object.entries(totals).forEach(([catId, amount]) => {
-    const cat = getCategoryById(catId);
-    labels.push(cat ? cat.name : 'Unknown');
+    const cat = getCatById(catId);
+    labels.push(cat ? cat.name  : 'Unknown');
     data.push(amount);
-    colors.push(cat ? cat.color : '#94a3b8');
+    colors.push(cat ? cat.color : '#9ba3b2');
   });
 
   return { labels, data, colors };
@@ -465,31 +419,30 @@ function buildChartData() {
 function initChart() {
   const ctx = chartCanvas.getContext('2d');
   chart = new Chart(ctx, {
-    type: 'doughnut',
+    type: 'pie',
     data: {
-      labels:   [],
+      labels: [],
       datasets: [{
-        data:             [],
+        data: [],
         backgroundColor: [],
-        borderColor:     [],
-        borderWidth:     3,
-        hoverOffset:     8,
+        borderColor: '#ffffff',
+        borderWidth: 2,
+        hoverOffset: 6,
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: true,
-      cutout: '62%',
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#1c1f2e',
+          backgroundColor: '#1a1d2a',
           titleColor: '#fff',
-          bodyColor:  '#fff',
+          bodyColor: '#fff',
           padding: 10,
           callbacks: {
-            label: (ctx) => {
-              const total = ctx.dataset.data.reduce((a,b) => a+b, 0);
+            label: ctx => {
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
               const pct   = ((ctx.parsed / total) * 100).toFixed(1);
               return `  ${formatRp(ctx.parsed)} (${pct}%)`;
             }
@@ -506,38 +459,32 @@ function updateChart() {
   const { labels, data, colors } = buildChartData();
   const hasData = data.length > 0;
 
-  chartCanvas.style.display  = hasData ? 'block' : 'none';
-  chartEmpty.style.display   = hasData ? 'none'  : 'block';
+  chartCanvas.style.display   = hasData ? 'block' : 'none';
+  chartEmpty.style.display    = hasData ? 'none'  : 'block';
+  chartLegend.innerHTML       = '';
 
   if (!hasData) {
-    chartLegend.innerHTML = '';
     chart.data.labels = [];
     chart.data.datasets[0].data = [];
     chart.update();
     return;
   }
 
-  // Add slight transparency border between slices
-  const borders = colors.map(c => c);
-
   chart.data.labels = labels;
   chart.data.datasets[0].data            = data;
   chart.data.datasets[0].backgroundColor = colors;
-  chart.data.datasets[0].borderColor     = borders;
   chart.update();
 
-  // Render custom legend
-  const total = data.reduce((a,b) => a+b, 0);
-  chartLegend.innerHTML = '';
+  /* Render horizontal legend */
+  const total = data.reduce((a, b) => a + b, 0);
   labels.forEach((label, i) => {
     const pct  = ((data[i] / total) * 100).toFixed(1);
     const item = document.createElement('div');
     item.className = 'legend-item';
     item.innerHTML = `
       <span class="legend-dot" style="background:${colors[i]}"></span>
-      <span class="legend-label">${escapeHtml(label)}</span>
+      <span class="legend-name">${esc(label)}</span>
       <span class="legend-pct">${pct}%</span>
-      <span class="legend-amt">${formatRp(data[i])}</span>
     `;
     chartLegend.appendChild(item);
   });
@@ -547,25 +494,23 @@ function updateChart() {
    INIT
 -------------------------------------------------- */
 function init() {
-  // Load persisted data
   loadStorage();
 
-  // Apply saved theme
   const savedTheme = localStorage.getItem(LS_THEME) || 'light';
   applyTheme(savedTheme);
 
-  // Populate UI
+  sortSelect.value = sortMode;
+
   populateCategorySelect();
   renderCategoryTags();
   renderTransactions();
   updateBalance();
 
-  // Init chart after DOM is ready
   initChart();
   updateChart();
 }
 
-// Wait for Chart.js to be available (CDN load)
+/* CDN guard */
 if (typeof Chart !== 'undefined') {
   init();
 } else {

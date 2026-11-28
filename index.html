@@ -8,114 +8,107 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <div class="app-wrapper">
+  <div class="app-container">
 
-    <!-- HEADER -->
+    <!-- ===== HEADER ===== -->
     <header class="app-header">
-      <div class="header-left">
-        <span class="app-logo">💸</span>
-        <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
-      </div>
-      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
-        <span class="theme-icon" id="themeIcon">🌙</span>
-        <span class="theme-label" id="themeLabel">Dark Mode</span>
+      <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
+      <button class="theme-btn" id="themeToggle" aria-label="Toggle dark/light mode">
+        <span id="themeIcon">🌙</span>
+        <span id="themeLabel">Dark Mode</span>
       </button>
     </header>
 
-    <!-- BALANCE CARD -->
-    <section class="balance-section">
-      <div class="balance-card">
-        <p class="balance-label">Total Expenses</p>
-        <p class="balance-amount" id="totalBalance">Rp 0</p>
-        <p class="balance-count" id="itemCount">0 transactions</p>
-      </div>
-    </section>
+    <!-- ===== CARD 1: TOTAL BALANCE ===== -->
+    <div class="card card--balance">
+      <p class="balance-label">TOTAL BALANCE</p>
+      <p class="balance-amount" id="totalBalance">Rp 0</p>
+      <p class="balance-sub" id="itemCount">0 transactions</p>
+    </div>
 
-    <!-- MAIN GRID -->
-    <main class="main-grid">
+    <!-- ===== CARD 2: ADD TRANSACTION ===== -->
+    <div class="card card--form">
+      <h2 class="card-heading">Add Transaction</h2>
+      <form id="expenseForm" novalidate>
 
-      <!-- LEFT COLUMN: form + list -->
-      <div class="left-col">
-
-        <!-- ADD EXPENSE FORM -->
-        <div class="card">
-          <h2 class="card-title">Add Expense</h2>
-          <form id="expenseForm" novalidate>
-            <div class="form-group">
-              <label for="itemName">Item Name</label>
-              <input type="text" id="itemName" placeholder="e.g. Lunch, Grab, Netflix…" autocomplete="off" />
-              <span class="error-msg" id="nameError">Item name is required.</span>
-            </div>
-            <div class="form-group">
-              <label for="itemAmount">Amount (Rp)</label>
-              <input type="number" id="itemAmount" placeholder="e.g. 25000" min="1" />
-              <span class="error-msg" id="amountError">Enter a valid amount greater than 0.</span>
-            </div>
-            <div class="form-group">
-              <label for="itemCategory">Category</label>
-              <select id="itemCategory">
-                <!-- populated by JS -->
-              </select>
-              <span class="error-msg" id="categoryError">Please select a category.</span>
-            </div>
-            <button type="submit" class="btn btn-primary">+ Add Expense</button>
-          </form>
+        <div class="field-group">
+          <label class="field-label" for="itemName">Item Name</label>
+          <input class="field-input" type="text" id="itemName"
+                 placeholder="e.g. Lunch, Grab, Netflix…" autocomplete="off" />
+          <span class="field-error" id="nameError">Item name is required.</span>
         </div>
 
-        <!-- ADD CUSTOM CATEGORY -->
-        <div class="card">
-          <h2 class="card-title">Custom Categories</h2>
-          <div class="category-manager">
-            <div class="custom-cat-row">
-              <input type="text" id="newCategoryName" placeholder="Category name" maxlength="30" />
-              <input type="color" id="newCategoryColor" value="#6366f1" title="Pick a color" />
-              <button class="btn btn-secondary" id="addCategoryBtn">Add</button>
-            </div>
-            <span class="error-msg" id="catAddError">Category name cannot be empty or duplicate.</span>
-            <div class="category-tags" id="categoryTags">
-              <!-- rendered by JS -->
-            </div>
+        <div class="field-group">
+          <label class="field-label" for="itemAmount">Amount (Rp)</label>
+          <input class="field-input" type="number" id="itemAmount"
+                 placeholder="e.g. 25000" min="1" />
+          <span class="field-error" id="amountError">Enter a valid amount greater than 0.</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="itemCategory">Category</label>
+          <div class="category-row">
+            <select class="field-input field-select" id="itemCategory">
+              <!-- populated by JS -->
+            </select>
+            <button type="button" class="btn-add-cat" id="toggleCatPanel"
+                    title="Manage custom categories">＋ Category</button>
+          </div>
+          <span class="field-error" id="categoryError">Please select a category.</span>
+        </div>
+
+        <!-- Inline custom-category panel (hidden by default) -->
+        <div class="cat-panel" id="catPanel">
+          <div class="cat-panel__inner">
+            <input type="text" class="field-input" id="newCategoryName"
+                   placeholder="New category name" maxlength="30" />
+            <input type="color" id="newCategoryColor" value="#6366f1" title="Pick a color" />
+            <button type="button" class="btn-cat-save" id="addCategoryBtn">Add</button>
+          </div>
+          <span class="field-error" id="catAddError">Name cannot be empty or duplicate.</span>
+          <div class="cat-tags" id="categoryTags"></div>
+        </div>
+
+        <button type="submit" class="btn-submit">Add Transaction</button>
+      </form>
+    </div>
+
+    <!-- ===== BOTTOM ROW: transactions + chart ===== -->
+    <div class="bottom-row">
+
+      <!-- CARD 3: TRANSACTIONS -->
+      <div class="card card--list">
+        <div class="list-top">
+          <h2 class="card-heading">Transactions</h2>
+          <div class="sort-wrap">
+            <select class="sort-select" id="sortSelect">
+              <option value="date-desc">Date ↓</option>
+              <option value="date-asc">Date ↑</option>
+              <option value="amount-desc">Amount ↓</option>
+              <option value="amount-asc">Amount ↑</option>
+              <option value="category-asc">Category A–Z</option>
+              <option value="category-desc">Category Z–A</option>
+            </select>
           </div>
         </div>
-
-        <!-- TRANSACTION LIST -->
-        <div class="card">
-          <div class="list-header">
-            <h2 class="card-title">Transactions</h2>
-            <div class="sort-controls">
-              <label for="sortSelect" class="sort-label">Sort by</label>
-              <select id="sortSelect">
-                <option value="date-desc">Date ↓</option>
-                <option value="date-asc">Date ↑</option>
-                <option value="amount-desc">Amount ↓</option>
-                <option value="amount-asc">Amount ↑</option>
-                <option value="category-asc">Category A–Z</option>
-                <option value="category-desc">Category Z–A</option>
-              </select>
-            </div>
-          </div>
-          <ul class="transaction-list" id="transactionList">
-            <li class="empty-state" id="emptyState">No expenses yet. Add one above!</li>
-          </ul>
-        </div>
-
-      </div><!-- /left-col -->
-
-      <!-- RIGHT COLUMN: chart -->
-      <div class="right-col">
-        <div class="card chart-card">
-          <h2 class="card-title">Spending by Category</h2>
-          <div class="chart-container">
-            <canvas id="expenseChart"></canvas>
-          </div>
-          <div class="chart-legend" id="chartLegend"></div>
-          <p class="chart-empty" id="chartEmpty">Add expenses to see the chart.</p>
-        </div>
+        <ul class="tx-list" id="transactionList">
+          <li class="tx-empty" id="emptyState">No transactions yet. Add one above!</li>
+        </ul>
       </div>
 
-    </main><!-- /main-grid -->
+      <!-- CARD 4: CHART -->
+      <div class="card card--chart">
+        <h2 class="card-heading">Spending by Category</h2>
+        <div class="chart-wrap">
+          <canvas id="expenseChart"></canvas>
+        </div>
+        <p class="chart-empty-msg" id="chartEmpty">Add expenses to see the chart.</p>
+        <div class="chart-legend" id="chartLegend"></div>
+      </div>
 
-  </div><!-- /app-wrapper -->
+    </div><!-- /bottom-row -->
+
+  </div><!-- /app-container -->
 
   <script src="js/script.js"></script>
 </body>
