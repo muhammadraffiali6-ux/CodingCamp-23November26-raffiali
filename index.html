@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense &amp; Budget Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-wrapper">
+
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="app-logo">💸</span>
+        <h1 class="app-title">Expense &amp; Budget Visualizer</h1>
+      </div>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+        <span class="theme-icon" id="themeIcon">🌙</span>
+        <span class="theme-label" id="themeLabel">Dark Mode</span>
+      </button>
+    </header>
+
+    <!-- BALANCE CARD -->
+    <section class="balance-section">
+      <div class="balance-card">
+        <p class="balance-label">Total Expenses</p>
+        <p class="balance-amount" id="totalBalance">Rp 0</p>
+        <p class="balance-count" id="itemCount">0 transactions</p>
+      </div>
+    </section>
+
+    <!-- MAIN GRID -->
+    <main class="main-grid">
+
+      <!-- LEFT COLUMN: form + list -->
+      <div class="left-col">
+
+        <!-- ADD EXPENSE FORM -->
+        <div class="card">
+          <h2 class="card-title">Add Expense</h2>
+          <form id="expenseForm" novalidate>
+            <div class="form-group">
+              <label for="itemName">Item Name</label>
+              <input type="text" id="itemName" placeholder="e.g. Lunch, Grab, Netflix…" autocomplete="off" />
+              <span class="error-msg" id="nameError">Item name is required.</span>
+            </div>
+            <div class="form-group">
+              <label for="itemAmount">Amount (Rp)</label>
+              <input type="number" id="itemAmount" placeholder="e.g. 25000" min="1" />
+              <span class="error-msg" id="amountError">Enter a valid amount greater than 0.</span>
+            </div>
+            <div class="form-group">
+              <label for="itemCategory">Category</label>
+              <select id="itemCategory">
+                <!-- populated by JS -->
+              </select>
+              <span class="error-msg" id="categoryError">Please select a category.</span>
+            </div>
+            <button type="submit" class="btn btn-primary">+ Add Expense</button>
+          </form>
+        </div>
+
+        <!-- ADD CUSTOM CATEGORY -->
+        <div class="card">
+          <h2 class="card-title">Custom Categories</h2>
+          <div class="category-manager">
+            <div class="custom-cat-row">
+              <input type="text" id="newCategoryName" placeholder="Category name" maxlength="30" />
+              <input type="color" id="newCategoryColor" value="#6366f1" title="Pick a color" />
+              <button class="btn btn-secondary" id="addCategoryBtn">Add</button>
+            </div>
+            <span class="error-msg" id="catAddError">Category name cannot be empty or duplicate.</span>
+            <div class="category-tags" id="categoryTags">
+              <!-- rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TRANSACTION LIST -->
+        <div class="card">
+          <div class="list-header">
+            <h2 class="card-title">Transactions</h2>
+            <div class="sort-controls">
+              <label for="sortSelect" class="sort-label">Sort by</label>
+              <select id="sortSelect">
+                <option value="date-desc">Date ↓</option>
+                <option value="date-asc">Date ↑</option>
+                <option value="amount-desc">Amount ↓</option>
+                <option value="amount-asc">Amount ↑</option>
+                <option value="category-asc">Category A–Z</option>
+                <option value="category-desc">Category Z–A</option>
+              </select>
+            </div>
+          </div>
+          <ul class="transaction-list" id="transactionList">
+            <li class="empty-state" id="emptyState">No expenses yet. Add one above!</li>
+          </ul>
+        </div>
+
+      </div><!-- /left-col -->
+
+      <!-- RIGHT COLUMN: chart -->
+      <div class="right-col">
+        <div class="card chart-card">
+          <h2 class="card-title">Spending by Category</h2>
+          <div class="chart-container">
+            <canvas id="expenseChart"></canvas>
+          </div>
+          <div class="chart-legend" id="chartLegend"></div>
+          <p class="chart-empty" id="chartEmpty">Add expenses to see the chart.</p>
+        </div>
+      </div>
+
+    </main><!-- /main-grid -->
+
+  </div><!-- /app-wrapper -->
+
+  <script src="js/script.js"></script>
+</body>
+</html>
